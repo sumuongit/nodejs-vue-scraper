@@ -4,7 +4,6 @@ import { ref, onMounted, onUnmounted } from 'vue'
 const BASE_URL = 'http://172.17.17.109/mediabe'
 const token = localStorage.getItem('token')
 
-
 const fetchItems = async ({
     page,
     itemsPerPage,

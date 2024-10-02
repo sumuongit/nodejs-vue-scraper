@@ -25,12 +25,12 @@ const editedItem = ref({ ...defaultItem })
 const websiteItems = ref<Array<{ id: number; siteName: string; siteUrl: string }>>([])
 const keywordItems = ref<Array<{ id: number; keywordName: string }>>([])
 const searchQuery = ref('')
-const toggleSelection = ref('website')
+const toggleSelection = ref('keyword')
 //const timerValue = ref(30)
 const timerValue = ref<number | null>(null)
 
 const page = ref(1)
-const size = ref(10)
+const size = ref(-1)
 const totalItems = ref(0)
 
 const websiteHeaders = [
@@ -96,11 +96,12 @@ const fetchItems = async (url: string) => {
 }
 
 const initialize = async () => {
+  //size = size === -1 ? 10000000 : size; 
   if (toggleSelection.value === 'website') {
-    const url = `${BASE_URL}/api/v1/media-link/fetchAll?page=${page.value - 1}&size=${size.value}`;
+    const url = `${BASE_URL}/api/v1/media-link/fetchAll?page=${page.value - 1}&size=10000000`;
     websiteItems.value = await fetchItems(url);
   } else {   
-    const url = `${BASE_URL}/api/v1/keyword/fetchAll?page=${page.value - 1}&size=${size.value}`;
+    const url = `${BASE_URL}/api/v1/keyword/fetchAll?page=${page.value - 1}&size=10000000`;
     keywordItems.value = await fetchItems(url);
   }
 }
@@ -412,6 +413,10 @@ onMounted(async () => {
         </v-card>
       </v-dialog>
     </template>
+
+    <template v-slot:item.id="{ index }">
+    {{ (page - 1) * size + index + 1 }}
+  </template>
 
     <template v-slot:item.siteUrl="{ item }" v-if="toggleSelection === 'website'">
       <a :href="item.siteUrl" target="_blank" class="text-decoration-none text-blue">
