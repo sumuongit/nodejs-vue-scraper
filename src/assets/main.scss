@@ -1,0 +1,15 @@
+@use './settings';
+@use 'vuetify';
+
+@import './toast.scss';
+
+.v-text-field {
+  &.required {
+    .v-label {
+      &::after {
+        content: '*';
+        color: red;
+      }
+    }
+  }
+}
