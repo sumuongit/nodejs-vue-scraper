@@ -4,6 +4,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 const BASE_URL = 'http://172.17.17.109/mediabe'
 const token = localStorage.getItem('token')
 
+
 const fetchItems = async ({
     page,
     itemsPerPage,
@@ -38,7 +39,7 @@ const fetchItems = async ({
     }
 };
 
-const itemsPerPage = ref(10);
+const itemsPerPage = ref(-1);
 const headers = ref([
     { title: 'Date & Time', align: 'start', sortable: true, key: 'createdAt', width: '33%' },
     { title: 'Keywords', align: 'start', sortable: true, key: 'keyword', width: '33%' },

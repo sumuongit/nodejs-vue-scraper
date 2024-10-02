@@ -295,13 +295,20 @@ onMounted(async () => {
 </script>
 
 <template>
-  <v-data-table 
+  <v-data-table-server
+    :headers="headers"
+    :items="filteredItems"
+    :page="page"
+    :items-per-page="size"
+    :items-length="totalItems"
+  >
+  <!-- <v-data-table 
   :headers="headers" 
   :items="filteredItems"
   :items-per-page="size" 
  
   :server-items-length="totalItems"
-  >
+  > -->
     <template v-slot:top>
       <v-container class="pa-10">
         <v-row class="d-flex align-center justify-space-between">
@@ -416,6 +423,6 @@ onMounted(async () => {
       <v-icon :icon="getIcon('mdi-pencil')" class="me-2" size="small" @click="editItem(item)"></v-icon>
       <v-icon :icon="getIcon('mdi-trash-can-outline')" size="small" @click="deleteItem(item)"></v-icon>
     </template>
-
-  </v-data-table>
+  </v-data-table-server>
+  <!-- </v-data-table> -->
 </template>
