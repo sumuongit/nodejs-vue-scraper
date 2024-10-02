@@ -40,9 +40,9 @@ const fetchItems = async ({
 
 const itemsPerPage = ref(-1);
 const headers = ref([
-    { title: 'Date & Time', align: 'start', sortable: true, key: 'createdAt', width: '33%' },
-    { title: 'Keywords', align: 'start', sortable: true, key: 'keyword', width: '33%' },
-    { title: 'Header', align: 'start', sortable: false, key: 'headerurl', width: '34%' }
+    { title: 'Date & Time', align: 'start', sortable: false, key: 'createdAt', width: '20%' },
+    { title: 'Keywords', align: 'start', sortable: false, key: 'keyword', width: '20%' },
+    { title: 'Header', align: 'start', sortable: false, key: 'headerurl', width: '60%' }
 ]);
 const serverItems = ref([]);
 const loading = ref(true);

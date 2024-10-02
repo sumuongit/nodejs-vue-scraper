@@ -25,13 +25,45 @@ const editedItem = ref({ ...defaultItem })
 const websiteItems = ref<Array<{ id: number; siteName: string; siteUrl: string }>>([])
 const keywordItems = ref<Array<{ id: number; keywordName: string }>>([])
 const searchQuery = ref('')
-const toggleSelection = ref('keyword')
+const toggleSelection = ref('website')
 //const timerValue = ref(30)
 const timerValue = ref<number | null>(null)
 
 const page = ref(1)
 const size = ref(-1)
 const totalItems = ref(0)
+const selectedFile = ref<File | null>(null)
+
+const handleFileUpload = async (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+
+  if (file) {
+    selectedFile.value = file
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/v1/media-link/upload`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to upload file')
+      }
+
+      const result = await response.json()
+      console.log('File uploaded successfully:', result)
+    } catch (error) {
+      console.error('Error uploading file:', error)
+    }
+  }
+}
 
 const websiteHeaders = [
   { title: 'SL No.', key: 'id', sortable: false },
@@ -96,7 +128,7 @@ const fetchItems = async (url: string) => {
 }
 
 const initialize = async () => {
-  //size = size === -1 ? 10000000 : size; 
+  //size.value = size.value === -1 ? 10000000 : size.value;
   if (toggleSelection.value === 'website') {
     const url = `${BASE_URL}/api/v1/media-link/fetchAll?page=${page.value - 1}&size=10000000`;
     websiteItems.value = await fetchItems(url);
@@ -302,25 +334,29 @@ onMounted(async () => {
     :page="page"
     :items-per-page="size"
     :items-length="totalItems"
-  >
-  <!-- <v-data-table 
-  :headers="headers" 
-  :items="filteredItems"
-  :items-per-page="size" 
- 
-  :server-items-length="totalItems"
-  > -->
+  > 
     <template v-slot:top>
       <v-container class="pa-10">
         <v-row class="d-flex align-center justify-space-between">
-          <v-col cols="12" md="5" class="d-flex align-start">
+          <v-col cols="12" md="4" class="d-flex align-start">
             <v-btn-toggle v-model="toggleSelection" class="mt-2">
               <v-btn value="website" color="primary">Website Registration</v-btn>
               <v-btn value="keyword" color="primary">Keyword Registration</v-btn>
             </v-btn-toggle>
           </v-col>
+     
+          <v-col v-if="toggleSelection === 'website'" cols="12" md="2" class="d-flex justify-end align-center">
+            <v-file-input
+              label="Upload CSV"
+              accept=".csv"
+              @change="handleFileUpload"
+              prepend-icon="mdi-upload"
+              outlined
+              dense
+            />
+          </v-col>
 
-          <v-col cols="12" md="7" class="d-flex justify-end align-center">
+          <v-col cols="12" md="6" class="d-flex justify-end align-center">
             <label v-if="toggleSelection === 'website' && timerValue !== null">Current Timer Value: {{ timerValue }} M</label>
             <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
               <template v-slot:activator="{ props }">
@@ -428,6 +464,5 @@ onMounted(async () => {
       <v-icon :icon="getIcon('mdi-pencil')" class="me-2" size="small" @click="editItem(item)"></v-icon>
       <v-icon :icon="getIcon('mdi-trash-can-outline')" size="small" @click="deleteItem(item)"></v-icon>
     </template>
-  </v-data-table-server>
-  <!-- </v-data-table> -->
+  </v-data-table-server>  
 </template>
