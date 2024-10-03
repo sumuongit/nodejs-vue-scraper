@@ -1,8 +1,34 @@
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 
 const BASE_URL = 'http://172.17.17.109/mediabe'
 const token = localStorage.getItem('token')
+
+const selectedKeyword = ref(null);
+// const fromDate = ref(null);
+// const toDate = ref(null);
+//const selectedDateRange = ref<{ start: string | null, end: string | null }>({ start: null, end: null });
+const keywords = ref([]);
+
+const fetchKeywords = async () => {
+    const url = `${BASE_URL}/api/v1/keyword/fetch-keyword`
+    const headers = new Headers({
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+    });
+
+    try {
+        const response = await fetch(url, { headers });
+        if (!response.ok) {
+            throw new Error('Failed to fetch keywords from API');
+        }
+        const data = await response.json();
+        return data;
+    } catch (error) {
+        console.error('Error fetching keywords:', error);
+        return [];
+    }
+};
 
 const fetchItems = async ({
     page,
@@ -15,7 +41,17 @@ const fetchItems = async ({
 }) => {
     itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage;
 
-    const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id`;
+    const keywordParam = selectedKeyword.value ? `&keyword=${selectedKeyword.value}` : '';
+    // const dateFilterParam = fromDate.value && toDate.value
+    //     ? `&fromDate=${fromDate.value}&toDate=${toDate.value}`
+    //     : '';
+
+    // const dateRangeParam = selectedDateRange.value.start && selectedDateRange.value.end
+    //     ? `&fromDate=${selectedDateRange.value.start}&toDate=${selectedDateRange.value.end}`
+    //     : '';
+    const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id${keywordParam}`;
+
+    //const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id`;
     const headers = new Headers({
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -73,7 +109,12 @@ const formatDate = (datetime: string) => {
     });
 };
 
-onMounted(() => {
+onMounted(async () => {
+    const keywordData = await fetchKeywords();
+    keywords.value = keywordData
+        .map((keyword: { id: number, keywordName: string }) => keyword.keywordName)
+    //.sort((a, b) => a.localeCompare(b));;
+
     loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 
     intervalId = setInterval(() => {
@@ -87,9 +128,35 @@ onUnmounted(() => {
         clearInterval(intervalId);
     }
 });
+
+watch([selectedKeyword], () => {    
+        currentPage.value = 1;
+        loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });    
+});
 </script>
 
 <template>
+    <div class="filters">
+        <v-select v-model="selectedKeyword" :items="keywords" item-text="keyword" item-value="keywordName"
+            label="Select Keyword" return-object class="w-33"></v-select>
+
+        <!-- <v-date-picker v-model="fromDate" label="From Date" class="w-33"></v-date-picker>
+        <v-date-picker v-model="toDate" label="To Date" class="w-33"></v-date-picker> -->
+
+        <!-- <v-combobox
+      v-model="selectedKeyword"
+      :items="keywords"
+      label="Select or Type Keyword"
+      outlined
+      dense
+      clearable
+      hide-details
+    ></v-combobox> -->
+
+        <!-- <v-date-range-picker v-model="selectedDateRange" label="Select Date Range"
+            prepend-icon="mdi-calendar"></v-date-range-picker> -->
+    </div>
+
     <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
         :items-length="totalItems" :loading="loading" item-value="keyword" @update:options="loadItems">
         <template #item.createdAt="{ item }">
@@ -102,4 +169,10 @@ onUnmounted(() => {
     </v-data-table-server>
 </template>
 
-<style scoped></style>
+<style scoped>
+/* .filters {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 20px;
+} */
+</style>

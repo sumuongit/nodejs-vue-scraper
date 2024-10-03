@@ -347,7 +347,7 @@ onMounted(async () => {
 
 <template>
   <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
-    :items-length="totalItems" :loading="loading" item-value="toggleSelection === 'website' ? 'siteName' : 'keyword'"
+    :items-length="totalItems" :loading="loading" item-value="toggleSelection === 'website' ? 'siteName' : 'keywordName'"
     @update:options="loadItems">
     <template v-slot:top>
       <v-container class="pa-10">
