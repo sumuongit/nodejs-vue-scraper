@@ -40,6 +40,12 @@ const handleCrudSuccess = () => {
   loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 };
 
+const isFormValid = computed(() => {
+  return toggleSelection.value === 'website'
+    ? editedItem.value.siteName.trim() !== '' && editedItem.value.siteUrl.trim() !== ''
+    : editedItem.value.keywordName.trim() !== '';
+});
+
 const handleFileUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
@@ -386,7 +392,7 @@ onMounted(async () => {
                     <v-btn class="w-100" color="black" variant="outlined" @click="closeTimerDialog">Cancel</v-btn>
                   </v-col>
                   <v-col cols="6">
-                    <v-btn class="w-100" color="primary" variant="flat" @click="confirmTimer">OK</v-btn>
+                    <v-btn :disabled="timerValue === null || timerValue <= 0" class="w-100" color="primary" variant="flat" @click="confirmTimer">OK</v-btn>
                   </v-col>
                 </v-card-actions>
               </v-card>
@@ -429,7 +435,7 @@ onMounted(async () => {
                     <v-btn class="w-100" color="black" variant="outlined" @click="close">Cancel</v-btn>
                   </v-col>
                   <v-col cols="6">
-                    <v-btn class="w-100" color="primary" variant="flat" @click="save">Submit</v-btn>
+                    <v-btn :disabled="!isFormValid" class="w-100" color="primary" variant="flat" @click="save">Submit</v-btn>
                   </v-col>
                 </v-card-actions>
               </v-card>
