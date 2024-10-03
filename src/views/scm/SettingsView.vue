@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useIcons } from '@/composables/icons'
 import IconPlus from '~icons/aes-light-general/plus'
 import IconCalendar from '~icons/aes-light-date-time/calendar'
@@ -26,13 +26,19 @@ const websiteItems = ref<Array<{ id: number; siteName: string; siteUrl: string }
 const keywordItems = ref<Array<{ id: number; keywordName: string }>>([])
 const searchQuery = ref('')
 const toggleSelection = ref('website')
-//const timerValue = ref(30)
 const timerValue = ref<number | null>(null)
 
-const page = ref(1)
-const size = ref(-1)
+const itemsPerPage = ref(10)
+const currentPage = ref(1)
 const totalItems = ref(0)
+
+const loading = ref(true);
+
 const selectedFile = ref<File | null>(null)
+
+const handleCrudSuccess = () => {
+  loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
+};
 
 const handleFileUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement
@@ -59,44 +65,35 @@ const handleFileUpload = async (event: Event) => {
 
       const result = await response.json()
       console.log('File uploaded successfully:', result)
+      handleCrudSuccess()
     } catch (error) {
       console.error('Error uploading file:', error)
     }
   }
 }
 
+// Headers for website and keyword tables
 const websiteHeaders = [
-  { title: 'SL No.', key: 'id', sortable: false },
-  { title: 'Website Name', key: 'siteName' },
-  { title: 'Website Link', key: 'siteUrl', sortable: false },
-  { title: '', key: 'actions', sortable: false }
+  { title: 'SL No.', key: 'id', sortable: false, width: '10%' },
+  { title: 'Website Name', key: 'siteName', sortable: false, width: '20%' },
+  { title: 'Website Link', key: 'siteUrl', sortable: false, width: '60%' },
+  { title: '', key: 'actions', sortable: false, width: '10%' }
 ]
 
 const keywordHeaders = [
-  { title: 'SL No.', key: 'id', sortable: false },
-  { title: 'Keyword', key: 'keywordName' },
-  { title: '', key: 'actions', sortable: false }
+  { title: 'SL No.', key: 'id', sortable: false, width: '45%' },
+  { title: 'Keyword', key: 'keywordName', sortable: false, width: '45%' },
+  { title: '', key: 'actions', sortable: false, width: '10%' }
 ]
 
 const headers = computed(() => toggleSelection.value === 'website' ? websiteHeaders : keywordHeaders)
 
-// const filteredItems = computed(() => {
-//   const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value;
-//   return searchQuery.value
-//     ? items.filter(item =>
-//       toggleSelection.value === 'website'
-//         ? (item.siteName.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl.toLowerCase().includes(searchQuery.value.toLowerCase()))
-//         : item.keywordName.toLowerCase().includes(searchQuery.value.toLowerCase())
-//     )
-//     : items;
-// });
-
-const filteredItems = computed(() => {
+const serverItems = computed(() => {
   const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
   return items.filter(item =>
-  (toggleSelection.value === 'website'
-    ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
-    : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase()))
+    toggleSelection.value === 'website'
+      ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
+      : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase())
   )
 })
 
@@ -105,38 +102,63 @@ const formTitle = computed(() => editedIndex.value === -1
   : toggleSelection.value === 'website' ? 'Update Website' : 'Update Keyword'
 )
 
-const fetchItems = async (url: string) => {
+const fetchItems = async ({
+  page,
+  itemsPerPage,
+  sortBy,
+}: {
+  page: number;
+  itemsPerPage: number;
+  sortBy: Array<{ key: string; order: string }>;
+}) => {
+  itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage;
+
+  const apiUrl = toggleSelection.value === 'website'
+    ? `${BASE_URL}/api/v1/media-link/fetchAll?page=${page - 1}&size=${itemsPerPage}`
+    : `${BASE_URL}/api/v1/keyword/fetchAll?page=${page - 1}&size=${itemsPerPage}`
+
   const headers = new Headers({
     'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
-  });
+  })
 
   try {
-    const response = await fetch(url, { headers });
+    const response = await fetch(apiUrl, { headers })
     if (!response.ok) {
-      throw new Error('Failed to fetch data from API');
+      throw new Error('Failed to fetch data from API')
     }
+    const data = await response.json()
+    totalItems.value = data.totalElements
 
-    const data = await response.json();
-    totalItems.value = data.totalElements;
-    console.log("total items " + totalItems.value )
-    return data.content;
+    return {
+      items: data.content,
+      total: data.totalElements,
+    };
   } catch (error) {
-    console.error('Error fetching data:', error);
-    return [];
+    console.error('Error fetching data:', error)
+
+    return { items: [], total: 0 };
   }
 }
 
-const initialize = async () => {
-  //size.value = size.value === -1 ? 10000000 : size.value;
-  if (toggleSelection.value === 'website') {
-    const url = `${BASE_URL}/api/v1/media-link/fetchAll?page=${page.value - 1}&size=10000000`;
-    websiteItems.value = await fetchItems(url);
-  } else {   
-    const url = `${BASE_URL}/api/v1/keyword/fetchAll?page=${page.value - 1}&size=10000000`;
-    keywordItems.value = await fetchItems(url);
-  }
-}
+const loadItems = ({ page, itemsPerPage, sortBy }: { page: number; itemsPerPage: number; sortBy: Array<{ key: string; order: string }> }) => {
+  loading.value = true;
+  currentPage.value = page;
+
+  fetchItems({ page, itemsPerPage }).then(({ items, total }) => {
+    if (toggleSelection.value === 'website') {
+      websiteItems.value = items;
+    } else {
+      keywordItems.value = items;
+    }
+    totalItems.value = total;
+    loading.value = false;
+  }).catch(() => {
+    loading.value = false;
+  }).catch(() => {
+    loading.value = false;
+  });
+};
 
 const closeTimerDialog = () => {
   timerDialog.value = false
@@ -168,6 +190,7 @@ const confirmTimer = async () => {
       timerValue.value = data.timerValue || timerValue.value
 
       console.log('Timer set to', timerValue.value, 'minutes')
+      handleCrudSuccess();
     } else {
       console.error('Failed to fetch timer:', await response.text())
     }
@@ -176,65 +199,6 @@ const confirmTimer = async () => {
   }
 
   timerDialog.value = false
-}
-
-const editItem = (item: any) => {
-  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
-  editedIndex.value = items.indexOf(item)
-  editedItem.value = { ...item }
-  dialog.value = true
-}
-
-const deleteItem = (item: any) => {
-  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
-  editedIndex.value = items.indexOf(item)
-  editedItem.value = { ...item }
-  dialogDelete.value = true
-}
-
-const deleteItemConfirm = async () => {
-  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
-  const item = items[editedIndex.value]
-
-  try {
-    const apiUrl =
-      toggleSelection.value === 'website'
-        ? `${BASE_URL}/api/v1/media-link/delete?id=${item.id}`
-        : `${BASE_URL}/api/v1/keyword/delete?id=${item.id}`
-
-    const response = await fetch(apiUrl, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      }
-    })
-
-    if (response.ok) {
-      items.splice(editedIndex.value, 1)
-      closeDelete()
-    } else {
-      console.error('Failed to delete item:', await response.text())
-    }
-  } catch (error) {
-    console.error('Error while deleting the item:', error)
-  }
-}
-
-const close = () => {
-  dialog.value = false
-  nextTick(() => {
-    editedItem.value = { ...defaultItem }
-    editedIndex.value = -1
-  })
-}
-
-const closeDelete = () => {
-  dialogDelete.value = false
-  nextTick(() => {
-    editedItem.value = { ...defaultItem }
-    editedIndex.value = -1
-  })
 }
 
 const save = async () => {
@@ -278,9 +242,62 @@ const save = async () => {
   } catch (error) {
     console.error('Error saving item:', error);
   } finally {
+    handleCrudSuccess();
     close();
   }
 };
+
+const editItem = (item: any) => {
+  editedItem.value = { ...item }
+  editedIndex.value = item.id
+  dialog.value = true
+}
+
+const deleteItem = (item: any) => {
+  editedItem.value = { ...item }
+  dialogDelete.value = true
+}
+
+const deleteItemConfirm = async () => {
+  const apiUrl = toggleSelection.value === 'website'
+    ? `${BASE_URL}/api/v1/media-link/delete?id=${editedItem.value.id}`
+    : `${BASE_URL}/api/v1/keyword/delete?id=${editedItem.value.id}`
+
+  const headers = new Headers({
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  })
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'DELETE',
+      headers,
+    })
+    if (!response.ok) {
+      throw new Error('Failed to delete item')
+    }
+    closeDelete()
+    handleCrudSuccess();
+  } catch (error) {
+    console.error('Error deleting item:', error)
+  }
+}
+
+const close = () => {
+  dialog.value = false
+  nextTick(() => {
+    editedItem.value = { ...defaultItem }
+    editedIndex.value = -1
+  })
+}
+
+const closeDelete = () => {
+  dialogDelete.value = false
+  nextTick(() => {
+    editedItem.value = { ...defaultItem }
+    editedIndex.value = -1
+  })
+}
 
 const fetchTimerValue = async () => {
   try {
@@ -312,29 +329,20 @@ const getTimer = computed(async () => {
   return timerValue.value
 })
 
-watch(toggleSelection, () => {
-  page.value = 1;
-  initialize();
-})
-
-watch([page, size], () => {
-  initialize();
+watch([currentPage, itemsPerPage, toggleSelection], () => {
+  loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 })
 
 onMounted(async () => {
   await getTimer.value
-  initialize()
+  loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 })
 </script>
 
 <template>
-  <v-data-table-server
-    :headers="headers"
-    :items="filteredItems"
-    :page="page"
-    :items-per-page="size"
-    :items-length="totalItems"
-  > 
+  <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
+    :items-length="totalItems" :loading="loading" item-value="toggleSelection === 'website' ? 'siteName' : 'keyword'"
+    @update:options="loadItems">
     <template v-slot:top>
       <v-container class="pa-10">
         <v-row class="d-flex align-center justify-space-between">
@@ -344,20 +352,15 @@ onMounted(async () => {
               <v-btn value="keyword" color="primary">Keyword Registration</v-btn>
             </v-btn-toggle>
           </v-col>
-     
+
           <v-col v-if="toggleSelection === 'website'" cols="12" md="2" class="d-flex justify-end align-center">
-            <v-file-input
-              label="Upload CSV"
-              accept=".csv"
-              @change="handleFileUpload"
-              prepend-icon="mdi-upload"
-              outlined
-              dense
-            />
+            <v-file-input label="Upload CSV" accept=".csv" @change="handleFileUpload" prepend-icon="mdi-upload" outlined
+              dense />
           </v-col>
 
           <v-col cols="12" md="6" class="d-flex justify-end align-center">
-            <label v-if="toggleSelection === 'website' && timerValue !== null">Current Timer Value: {{ timerValue }} M</label>
+            <label v-if="toggleSelection === 'website' && timerValue !== null">Current Timer Value: {{ timerValue }}
+              M</label>
             <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
               <template v-slot:activator="{ props }">
                 <v-btn class="mx-2 w-25" color="black" variant="outlined" rounded :append-icon="IconCalendar"
@@ -451,8 +454,8 @@ onMounted(async () => {
     </template>
 
     <template v-slot:item.id="{ index }">
-    {{ (page - 1) * size + index + 1 }}
-  </template>
+      {{ (currentPage - 1) * itemsPerPage + index + 1 }}
+    </template>
 
     <template v-slot:item.siteUrl="{ item }" v-if="toggleSelection === 'website'">
       <a :href="item.siteUrl" target="_blank" class="text-decoration-none text-blue">
@@ -464,5 +467,5 @@ onMounted(async () => {
       <v-icon :icon="getIcon('mdi-pencil')" class="me-2" size="small" @click="editItem(item)"></v-icon>
       <v-icon :icon="getIcon('mdi-trash-can-outline')" size="small" @click="deleteItem(item)"></v-icon>
     </template>
-  </v-data-table-server>  
+  </v-data-table-server>
 </template>

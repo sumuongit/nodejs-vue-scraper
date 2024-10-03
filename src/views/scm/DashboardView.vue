@@ -13,7 +13,7 @@ const fetchItems = async ({
     itemsPerPage: number;
     sortBy: Array<{ key: string; order: string }>;
 }) => {
-    itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage; 
+    itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage;
 
     const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id`;
     const headers = new Headers({
@@ -38,7 +38,7 @@ const fetchItems = async ({
     }
 };
 
-const itemsPerPage = ref(-1);
+const itemsPerPage = ref(100);
 const headers = ref([
     { title: 'Date & Time', align: 'start', sortable: false, key: 'createdAt', width: '20%' },
     { title: 'Keywords', align: 'start', sortable: false, key: 'keyword', width: '20%' },
@@ -73,7 +73,6 @@ const formatDate = (datetime: string) => {
     });
 };
 
-
 onMounted(() => {
     loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 
@@ -92,7 +91,7 @@ onUnmounted(() => {
 
 <template>
     <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
-        :items-length="totalItems" :loading="loading" item-value="name" @update:options="loadItems">
+        :items-length="totalItems" :loading="loading" item-value="keyword" @update:options="loadItems">
         <template #item.createdAt="{ item }">
             {{ formatDate(item.createdAt) }}
         </template>

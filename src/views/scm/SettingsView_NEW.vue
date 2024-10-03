@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useIcons } from '@/composables/icons'
 import IconPlus from '~icons/aes-light-general/plus'
 import IconCalendar from '~icons/aes-light-date-time/calendar'
 
-const BASE_URL = 'http://172.17.18.118:8084'
+const BASE_URL = 'http://172.17.17.109/mediabe'
 const token = localStorage.getItem('token')
 
 const dialog = ref(false)
@@ -26,19 +26,45 @@ const websiteItems = ref<Array<{ id: number; siteName: string; siteUrl: string }
 const keywordItems = ref<Array<{ id: number; keywordName: string }>>([])
 const searchQuery = ref('')
 const toggleSelection = ref('website')
+//const timerValue = ref(30)
 const timerValue = ref<number | null>(null)
 
-const itemsPerPage = ref(10)  // Items per page default value
-const currentPage = ref(1)    // Current page
-const totalItems = ref(0)     // Total number of items
-
+const page = ref(1)
+const size = ref(-1)
+const totalItems = ref(0)
 const selectedFile = ref<File | null>(null)
 
 const handleFileUpload = async (event: Event) => {
-  // File upload logic
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+
+  if (file) {
+    selectedFile.value = file
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/v1/media-link/upload`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to upload file')
+      }
+
+      const result = await response.json()
+      console.log('File uploaded successfully:', result)
+    } catch (error) {
+      console.error('Error uploading file:', error)
+    }
+  }
 }
 
-// Headers for website and keyword tables
 const websiteHeaders = [
   { title: 'SL No.', key: 'id', sortable: false },
   { title: 'Website Name', key: 'siteName' },
@@ -54,72 +80,63 @@ const keywordHeaders = [
 
 const headers = computed(() => toggleSelection.value === 'website' ? websiteHeaders : keywordHeaders)
 
+// const filteredItems = computed(() => {
+//   const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value;
+//   return searchQuery.value
+//     ? items.filter(item =>
+//       toggleSelection.value === 'website'
+//         ? (item.siteName.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl.toLowerCase().includes(searchQuery.value.toLowerCase()))
+//         : item.keywordName.toLowerCase().includes(searchQuery.value.toLowerCase())
+//     )
+//     : items;
+// });
+
 const filteredItems = computed(() => {
   const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
   return items.filter(item =>
-    toggleSelection.value === 'website'
-      ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
-      : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase())
+  (toggleSelection.value === 'website'
+    ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
+    : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase()))
   )
 })
 
-// Form title logic
 const formTitle = computed(() => editedIndex.value === -1
   ? toggleSelection.value === 'website' ? 'Add Website' : 'Add Keyword'
   : toggleSelection.value === 'website' ? 'Update Website' : 'Update Keyword'
 )
 
-// New fetchItems function for pagination
-const fetchItems = async ({
-  page,
-  itemsPerPage,
-}: {
-  page: number;
-  itemsPerPage: number;
-}) => {
-  itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage; // Handle large numbers
-
-  const apiUrl = toggleSelection.value === 'website'
-    ? `${BASE_URL}/api/v1/media-link/fetchAll?page=${page - 1}&size=${itemsPerPage}`
-    : `${BASE_URL}/api/v1/keyword/fetchAll?page=${page - 1}&size=${itemsPerPage}`
-
+const fetchItems = async (url: string) => {
   const headers = new Headers({
     'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
-  })
+  });
 
   try {
-    const response = await fetch(apiUrl, { headers })
+    const response = await fetch(url, { headers });
     if (!response.ok) {
-      throw new Error('Failed to fetch data from API')
+      throw new Error('Failed to fetch data from API');
     }
-    const data = await response.json()
-    totalItems.value = data.totalElements
-    return data.content
+
+    const data = await response.json();
+    totalItems.value = data.totalElements;
+    console.log("total items " + totalItems.value )
+    return data.content;
   } catch (error) {
-    console.error('Error fetching data:', error)
-    return []
+    console.error('Error fetching data:', error);
+    return [];
   }
 }
 
-// Load items based on current page and items per page
-const loadItems = async () => {
-  const items = await fetchItems({
-    page: currentPage.value,
-    itemsPerPage: itemsPerPage.value,
-  })
-
+const initialize = async () => {
+  //size.value = size.value === -1 ? 10000000 : size.value;
   if (toggleSelection.value === 'website') {
-    websiteItems.value = items
-  } else {
-    keywordItems.value = items
+    const url = `${BASE_URL}/api/v1/media-link/fetchAll?page=${page.value - 1}&size=10000000`;
+    websiteItems.value = await fetchItems(url);
+  } else {   
+    const url = `${BASE_URL}/api/v1/keyword/fetchAll?page=${page.value - 1}&size=10000000`;
+    keywordItems.value = await fetchItems(url);
   }
 }
-
-// Watch for page or toggle changes and reload items
-watch([currentPage, itemsPerPage, toggleSelection], () => {
-  loadItems()
-})
 
 const closeTimerDialog = () => {
   timerDialog.value = false
@@ -129,44 +146,78 @@ const onSearchClear = () => {
   searchQuery.value = ''
 }
 
-// Function to confirm timer (unchanged)
 const confirmTimer = async () => {
-  // Confirm timer logic
+  try {
+    const apiUrl = `${BASE_URL}/api/v1/periodic-timer/update?id=1`
+
+    const response = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        'timerVal': timerValue.value
+      })
+    })
+
+    if (response.ok) {
+      const data = await response.json()
+      console.log('Timer data fetched:', data)
+
+      timerValue.value = data.timerValue || timerValue.value
+
+      console.log('Timer set to', timerValue.value, 'minutes')
+    } else {
+      console.error('Failed to fetch timer:', await response.text())
+    }
+  } catch (error) {
+    console.error('Error while fetching the timer data:', error)
+  }
+
+  timerDialog.value = false
 }
 
 const editItem = (item: any) => {
+  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
+  editedIndex.value = items.indexOf(item)
   editedItem.value = { ...item }
-  editedIndex.value = item.id
   dialog.value = true
 }
 
 const deleteItem = (item: any) => {
+  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
+  editedIndex.value = items.indexOf(item)
   editedItem.value = { ...item }
   dialogDelete.value = true
 }
 
 const deleteItemConfirm = async () => {
-  const apiUrl = toggleSelection.value === 'website'
-    ? `${BASE_URL}/api/v1/media-link/delete/${editedItem.value.id}`
-    : `${BASE_URL}/api/v1/keyword/delete/${editedItem.value.id}`
-
-  const headers = new Headers({
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json',
-  })
+  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
+  const item = items[editedIndex.value]
 
   try {
+    const apiUrl =
+      toggleSelection.value === 'website'
+        ? `${BASE_URL}/api/v1/media-link/delete?id=${item.id}`
+        : `${BASE_URL}/api/v1/keyword/delete?id=${item.id}`
+
     const response = await fetch(apiUrl, {
       method: 'DELETE',
-      headers,
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      }
     })
-    if (!response.ok) {
-      throw new Error('Failed to delete item')
+
+    if (response.ok) {
+      items.splice(editedIndex.value, 1)
+      closeDelete()
+    } else {
+      console.error('Failed to delete item:', await response.text())
     }
-    closeDelete()
-    loadItems()
   } catch (error) {
-    console.error('Error deleting item:', error)
+    console.error('Error while deleting the item:', error)
   }
 }
 
@@ -186,20 +237,103 @@ const closeDelete = () => {
   })
 }
 
-onMounted(() => {
-  loadItems()
+const save = async () => {
+  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value;
+
+  const headers = new Headers({
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  });
+
+  try {
+    if (editedIndex.value > -1) {
+      const itemId = editedItem.value.id;
+      const url = toggleSelection.value === 'website' ? `${BASE_URL}/api/v1/media-link/update?id=${itemId}` : `${BASE_URL}/api/v1/keyword/update?id=${itemId}`;
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(editedItem.value),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update item');
+      }
+
+      Object.assign(items[editedIndex.value], editedItem.value);
+    } else {
+      const url = toggleSelection.value === 'website' ? `${BASE_URL}/api/v1/media-link/create` : `${BASE_URL}/api/v1/keyword/create`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(editedItem.value),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create item');
+      }
+
+      const newItem = await response.json();
+      items.push(newItem);
+    }
+  } catch (error) {
+    console.error('Error saving item:', error);
+  } finally {
+    close();
+  }
+};
+
+const fetchTimerValue = async () => {
+  try {
+    const apiUrl = `${BASE_URL}/api/v1/periodic-timer/fetch?id=1`
+    const response = await fetch(apiUrl, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      }
+    })
+
+    if (response.ok) {
+      const data = await response.json()
+      return data.timerVal
+    } else {
+      console.error('Failed to fetch timer:', await response.text())
+      return null
+    }
+  } catch (error) {
+    console.error('Error fetching timer data:', error)
+    return null
+  }
+}
+
+const getTimer = computed(async () => {
+  const value = await fetchTimerValue()
+  timerValue.value = value || 0
+  return timerValue.value
+})
+
+watch(toggleSelection, () => {
+  page.value = 1;
+  initialize();
+})
+
+watch([page, size], () => {
+  initialize();
+})
+
+onMounted(async () => {
+  await getTimer.value
+  initialize()
 })
 </script>
 
 <template>
   <v-data-table-server
-  v-model:items-per-page="itemsPerPage"
     :headers="headers"
     :items="filteredItems"
+    :page="page"
+    :items-per-page="size"
     :items-length="totalItems"
-   
-    item-value="siteName"
-    @update:options="loadItems"
   > 
     <template v-slot:top>
       <v-container class="pa-10">
