@@ -36,6 +36,10 @@ const loading = ref(true);
 
 const selectedFile = ref<File | null>(null)
 
+const snackbar = ref(false);
+const snackbarMessage = ref('');
+const snackbarColor = ref('');
+
 const handleCrudSuccess = () => {
   loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 };
@@ -71,9 +75,15 @@ const handleFileUpload = async (event: Event) => {
 
       const result = await response.json()
       console.log('File uploaded successfully:', result)
+      snackbarMessage.value = 'CSV file has been uploaded successfully!';
+      snackbarColor.value = 'success';
+      snackbar.value = true;
       handleCrudSuccess()
     } catch (error) {
       console.error('Error uploading file:', error)
+      snackbarMessage.value = 'Error while uploading CSV file!';
+      snackbarColor.value = 'error';
+      snackbar.value = true;
     }
   }
 }
@@ -207,12 +217,21 @@ const confirmTimer = async () => {
       timerValue.value = data.timerValue || timerValue.value
 
       console.log('Timer set to', timerValue.value, 'minutes')
+      snackbarMessage.value = 'Timer has been set successfully!';
+      snackbarColor.value = 'success';
+      snackbar.value = true;
       handleCrudSuccess();
     } else {
       console.error('Failed to fetch timer:', await response.text())
+      snackbarMessage.value = 'Error while setting timer!';
+      snackbarColor.value = 'error';
+      snackbar.value = true;
     }
   } catch (error) {
     console.error('Error while fetching the timer data:', error)
+    snackbarMessage.value = 'Error while setting timer!';
+    snackbarColor.value = 'error';
+    snackbar.value = true;
   }
 
   timerDialog.value = false
@@ -258,7 +277,13 @@ const save = async () => {
     }
   } catch (error) {
     console.error('Error saving item:', error);
+    snackbarMessage.value = 'Error while saving an item!';
+    snackbarColor.value = 'error';
+    snackbar.value = true;
   } finally {
+    snackbarMessage.value = 'Item has been saved successfully!';
+    snackbarColor.value = 'success';
+    snackbar.value = true;
     handleCrudSuccess();
     close();
   }
@@ -294,9 +319,15 @@ const deleteItemConfirm = async () => {
       throw new Error('Failed to delete item')
     }
     closeDelete()
+    snackbarMessage.value = 'Item has been deleted successfully!';
+    snackbarColor.value = 'success';
+    snackbar.value = true;
     handleCrudSuccess();
   } catch (error) {
     console.error('Error deleting item:', error)
+    snackbarMessage.value = 'Error while deleting an item!';
+    snackbarColor.value = 'error';
+    snackbar.value = true;
   }
 }
 
@@ -468,7 +499,7 @@ onMounted(async () => {
 
     <div class="d-flex align-center">
       <v-file-input v-if="toggleSelection === 'website'" label="Upload CSV" accept=".csv" @change="handleFileUpload"
-        prepend-icon="mdi-upload" class="upload-bg-color mx-2" outlined dense style="width: 250px;" />
+        class="upload-bg-color mx-2" outlined dense style="width: 250px;" />
 
       <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
         <template v-slot:activator="{ props }">
@@ -584,6 +615,9 @@ onMounted(async () => {
       <v-icon :icon="getIcon('mdi-trash-can-outline')" size="small" @click="deleteItem(item)"></v-icon>
     </template>
   </v-data-table-server>
+  <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
+    {{ snackbarMessage }}
+  </v-snackbar>
 </template>
 
 <style scoped>

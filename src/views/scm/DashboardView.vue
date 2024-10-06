@@ -17,6 +17,10 @@ const toDate = ref<Date | null>(null);
 const isFromDatePickerShown = ref(false);
 const isToDatePickerShown = ref(false);
 
+const snackbar = ref(false);
+const snackbarMessage = ref('');
+const snackbarColor = ref('');
+
 const formattedFromDate = computed(() => {
     return fromDate.value
         ? `${fromDate.value.getFullYear()}-${(fromDate.value.getMonth() + 1).toString().padStart(2, '0')}-${fromDate.value.getDate().toString().padStart(2, '0')}`
@@ -198,6 +202,10 @@ const resetFilter = () => {
     selectedKeyword.value = null;
     fromDate.value = null;
     toDate.value = null;
+
+    snackbarMessage.value = 'Filter has been reset!';
+    snackbarColor.value = 'success';
+    snackbar.value = true;
 };
 
 onMounted(async () => {
@@ -261,7 +269,7 @@ watch([selectedKeyword, toDate], () => {
         </div>
     </div>
 
-    <div class="d-flex flex-wrap ga-2">
+    <div class="d-flex flex-wrap ga-1">
         <div v-for="(card, index) in cardData" :key="index" style="flex: 1 1 33%; max-width: 33%;">
             <ReusableResultCard :icon="card.icon" :label="card.label" :value="card.value" :color="card.color" />
         </div>
@@ -277,6 +285,9 @@ watch([selectedKeyword, toDate], () => {
             <a :href="item.headerurl" target="_blank">{{ item.headercontent }}</a>
         </template>
     </v-data-table-server>
+    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
+        {{ snackbarMessage }}
+    </v-snackbar>
 </template>
 
 <style scoped>
