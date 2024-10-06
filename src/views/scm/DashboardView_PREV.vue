@@ -1,90 +1,41 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
+import IconCalendar from '~icons/aes-light-date-time/calendar';
 
-// Dessert items data
 const resultItems = [
-    { dateTime: new Date(), keyword: 'Vue.js', header: 'https://vuejs.org/' },
-    { dateTime: new Date(), keyword: 'Vuetify', header: 'https://vuetifyjs.com/' },
-    { dateTime: new Date(), keyword: 'JavaScript', header: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
-    { dateTime: new Date(), keyword: 'TypeScript', header: 'https://www.typescriptlang.org/' },
-    { dateTime: new Date(), keyword: 'HTML', header: 'https://developer.mozilla.org/en-US/docs/Web/HTML' },
-    { dateTime: new Date(), keyword: 'CSS', header: 'https://developer.mozilla.org/en-US/docs/Web/CSS' },
-    { dateTime: new Date(), keyword: 'Node.js', header: 'https://nodejs.org/' },
-    { dateTime: new Date(), keyword: 'React', header: 'https://reactjs.org/' },
-    { dateTime: new Date(), keyword: 'Angular', header: 'https://angular.io/' },
-    { dateTime: new Date(), keyword: 'Svelte', header: 'https://svelte.dev/' },
-    { dateTime: new Date(), keyword: 'Vue.js', header: 'https://vuejs.org/' }
+    { dateTime: new Date('2023-09-01T08:00:00'), keyword: 'Vue.js', header: 'https://vuejs.org/' },
+    { dateTime: new Date('2023-09-02T09:30:00'), keyword: 'Vuetify', header: 'https://vuetifyjs.com/' },
+    { dateTime: new Date('2023-09-03T10:15:00'), keyword: 'JavaScript', header: 'https://developer.mozilla.org/' },
 ];
 
-// Mock API for fetching paginated data
-const FakeAPI = {
-    async fetch({
-        page,
-        itemsPerPage,
-        sortBy,
-    }: {
-        page: number;
-        itemsPerPage: number;
-        sortBy: Array<{ key: string; order: string }>;
-    }) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                const start = (page - 1) * itemsPerPage;
-                const end = start + itemsPerPage;
-                const items = resultItems.slice();
+const fromDate = ref<Date | null>(null);
+const toDate = ref<Date | null>(null);
 
-                // Sort if `sortBy` is provided
-                if (sortBy.length) {
-                    const { key, order } = sortBy[0];
-                    items.sort((a, b) => {
-                        const aValue = a[key as keyof typeof a];
-                        const bValue = b[key as keyof typeof b];
+const isFromDatePickerShown = ref(false);
+const isToDatePickerShown = ref(false);
 
-                        if (aValue instanceof Date && bValue instanceof Date) {
-                            // For date comparison
-                            return order === 'desc' 
-                                ? bValue.getTime() - aValue.getTime() 
-                                : aValue.getTime() - bValue.getTime();
-                        } else if (typeof aValue === 'string' && typeof bValue === 'string') {
-                            // For string comparison
-                            return order === 'desc'
-                                ? bValue.localeCompare(aValue)
-                                : aValue.localeCompare(bValue);
-                        } else {
-                            // For other types (fallback)
-                            return 0;
-                        }
-                    });
-                }
+const formattedFromDate = computed(() => {
+    return fromDate.value
+        ? `${fromDate.value.getFullYear()}-${(fromDate.value.getMonth() + 1).toString().padStart(2, '0')}-${fromDate.value.getDate().toString().padStart(2, '0')}`
+        : '';
+});
 
-                const paginated = items.slice(start, end);
+const formattedToDate = computed(() => {
+    return toDate.value
+        ? `${toDate.value.getFullYear()}-${(toDate.value.getMonth() + 1).toString().padStart(2, '0')}-${toDate.value.getDate().toString().padStart(2, '0')}`
+        : '';
+});
 
-                resolve({ items: paginated, total: items.length });
-            }, 500);
+const filteredItems = computed(() => {
+    if (fromDate.value && toDate.value) {
+        return resultItems.filter(item => {
+            const itemDate = item.dateTime;
+            return itemDate >= fromDate.value && itemDate <= toDate.value;
         });
-    },
-};
-
-// Reactive properties
-const itemsPerPage = ref(10);
-const headers = ref([
-    { title: 'Date & Time', align: 'start', sortable: true, key: 'dateTime', width: '33%' },
-    { title: 'Keywords', align: 'start', sortable: true, key: 'keyword', width: '33%' },
-    { title: 'Header', align: 'start', sortable: false, key: 'header', width: '34%' }
-]);
-const serverItems = ref([]);
-const loading = ref(true);
-const totalItems = ref(0);
-
-// Function to load items from the API
-const loadItems = ({ page, itemsPerPage, sortBy }: { page: number; itemsPerPage: number; sortBy: Array<{ key: string; order: string }> }) => {
-    loading.value = true;
-    FakeAPI.fetch({ page, itemsPerPage, sortBy }).then(({ items, total }) => {
-        serverItems.value = items;
-        totalItems.value = total;
-        loading.value = false;
-    });
-};
+    } else {
+        return resultItems;
+    }
+});
 
 const formatDate = (datetime: string) => {
     const date = new Date(datetime);
@@ -98,13 +49,48 @@ const formatDate = (datetime: string) => {
     });
 };
 
-// Initial data load
-loadItems({ page: 1, itemsPerPage: itemsPerPage.value, sortBy: [] });
+const resetDates = () => {
+    fromDate.value = null;
+    toDate.value = null;
+};
+
+const headers = [
+    { title: 'Date & Time', align: 'start', key: 'dateTime', width: '33%' },
+    { title: 'Keywords', align: 'start', key: 'keyword', width: '33%' },
+    { title: 'Header', align: 'start', key: 'header', width: '34%' }
+];
 </script>
 
 <template>
-    <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
-        :items-length="totalItems" :loading="loading" item-value="name" @update:options="loadItems">
+    <v-row>
+        <v-col cols="12" md="2">
+            <v-menu v-model="isFromDatePickerShown">
+                <template #activator="{ props }">
+                    <v-text-field v-bind="props" v-model="formattedFromDate" label="From Date" readonly
+                        :append-inner-icon="IconCalendar" />
+                </template>
+                <v-date-picker width="100%" v-model="fromDate" :max="toDate" :hide-header="true"
+                    @update:modelValue="isFromDatePickerShown = false"></v-date-picker>
+            </v-menu>
+        </v-col>
+
+        <v-col cols="12" md="2">
+            <v-menu v-model="isToDatePickerShown">
+                <template #activator="{ props }">
+                    <v-text-field v-bind="props" v-model="formattedToDate" label="To Date" readonly
+                        :append-inner-icon="IconCalendar" />
+                </template>
+                <v-date-picker width="100%" v-model="toDate" :min="fromDate" :hide-header="true"
+                    @update:modelValue="isToDatePickerShown = false"></v-date-picker>
+            </v-menu>
+        </v-col>
+
+        <v-col cols="12" md="2">
+            <v-btn @click="resetDates" color="primary">Reset Dates</v-btn>
+        </v-col>
+    </v-row>
+
+    <v-data-table :headers="headers" :items="filteredItems">
         <template #item.dateTime="{ item }">
             {{ formatDate(item.dateTime) }}
         </template>
@@ -112,7 +98,7 @@ loadItems({ page: 1, itemsPerPage: itemsPerPage.value, sortBy: [] });
         <template #item.header="{ item }">
             <a :href="item.header" target="_blank">{{ item.header }}</a>
         </template>
-    </v-data-table-server>
+    </v-data-table>
 </template>
 
 <style scoped></style>

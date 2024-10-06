@@ -95,13 +95,24 @@ const keywordHeaders = [
 const headers = computed(() => toggleSelection.value === 'website' ? websiteHeaders : keywordHeaders)
 
 const serverItems = computed(() => {
-  const items = toggleSelection.value === 'website' ? websiteItems.value : keywordItems.value
-  return items.filter(item =>
-    toggleSelection.value === 'website'
-      ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
-      : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase())
-  )
+  return toggleSelection.value === 'website'
+    ? websiteItems.value.filter(item =>
+      item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+      item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
+    : keywordItems.value.filter(item =>
+      item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
 })
+
+// const serverItems = computed(() => {
+//   const items = toggleSelection.value === 'website' ? websiteItems.value.filter : keywordItems.value
+//   return items.filter(item =>
+//     toggleSelection.value === 'website'
+//       ? (item.siteName?.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.siteUrl?.toLowerCase().includes(searchQuery.value.toLowerCase()))
+//       : item.keywordName?.toLowerCase().includes(searchQuery.value.toLowerCase())
+//   )
+// })
 
 const formTitle = computed(() => editedIndex.value === -1
   ? toggleSelection.value === 'website' ? 'Add Website' : 'Add Keyword'
@@ -329,6 +340,12 @@ const fetchTimerValue = async () => {
   }
 }
 
+const handleToggle = (value) => {
+  if (value !== toggleSelection.value) {
+    toggleSelection.value = value;
+  }
+}
+
 const getTimer = computed(async () => {
   const value = await fetchTimerValue()
   timerValue.value = value || 0
@@ -346,103 +363,196 @@ onMounted(async () => {
 </script>
 
 <template>
-  <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
-    :items-length="totalItems" :loading="loading" item-value="toggleSelection === 'website' ? 'siteName' : 'keywordName'"
-    @update:options="loadItems">
-    <template v-slot:top>
-      <v-container class="pa-10">
-        <v-row class="d-flex align-center justify-space-between">
-          <v-col cols="12" md="4" class="d-flex align-start">
-            <v-btn-toggle v-model="toggleSelection" class="mt-2">
-              <v-btn value="website" color="primary">Website Registration</v-btn>
-              <v-btn value="keyword" color="primary">Keyword Registration</v-btn>
-            </v-btn-toggle>
+  <!-- <div class="pa-10">
+    <v-row class="d-flex align-center justify-space-between">
+      <v-col cols="12" md="4" class="d-flex align-start">
+        <v-btn-toggle v-model="toggleSelection" class="mt-2">
+          <v-btn :value="'website'" color="primary" @click="handleToggle('website')"
+            :active="toggleSelection === 'website'">Website Registration</v-btn>
+          <v-btn :value="'keyword'" color="primary" @click="handleToggle('keyword')"
+            :active="toggleSelection === 'keyword'">Keyword Registration</v-btn>
+        </v-btn-toggle>
+      </v-col>
+
+      <v-col v-if="toggleSelection === 'website'" cols="12" md="2" class="d-flex justify-end align-center">
+        <v-file-input label="Upload CSV" accept=".csv" @change="handleFileUpload" prepend-icon="mdi-upload"
+          class="upload-bg-color" outlined dense />
+      </v-col>
+
+      <v-col cols="12" md="6" class="d-flex justify-end align-center">
+        <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
+          <template v-slot:activator="{ props }">
+            <v-btn class="mx-2 timer-bg-color" color="black" variant="outlined" rounded :append-icon="IconCalendar"
+              v-bind="props"><span style="color: #11BD37; margin-right: 5px;">{{ timerValue }}M</span>Timer</v-btn>
+          </template>
+
+<v-card class="d-flex flex-column align-center pa-10 ga-5">
+  <v-card-title>
+    <span class="text-h5">Set Timer</span>
+  </v-card-title>
+  <v-card-text class="w-100">
+    <v-container class="pa-0">
+      <v-row>
+        <v-col cols="12">
+          <v-text-field v-model="timerValue" type="number" label="Minutes" min="1" class="w-100"></v-text-field>
+        </v-col>
+      </v-row>
+    </v-container>
+  </v-card-text>
+  <v-card-actions class="d-flex w-100">
+    <v-col cols="6">
+      <v-btn class="w-100" color="black" variant="outlined" @click="closeTimerDialog">Cancel</v-btn>
+    </v-col>
+    <v-col cols="6">
+      <v-btn :disabled="timerValue === null || timerValue <= 0" class="w-100" color="primary" variant="flat"
+        @click="confirmTimer">OK</v-btn>
+    </v-col>
+  </v-card-actions>
+</v-card>
+</v-dialog>
+
+<v-text-field v-model="searchQuery" density="comfortable" label="Search" :prepend-inner-icon="getIcon('aesl-search')"
+  :clearable="true" @click:clear="onSearchClear" variant="outlined" hide-details single-line
+  class="w-33 mx-2 search-bg-color" />
+
+<v-dialog v-model="dialog" max-width="500px">
+  <template v-slot:activator="{ props }">
+            <v-btn class="w-33 mx-2" color="primary" v-bind="props" :prepend-icon="IconPlus">{{ toggleSelection ===
+              'website' ? 'Add Website' : 'Add Keyword' }}</v-btn>
+          </template>
+
+  <v-card class="d-flex flex-column align-center pa-10 ga-5">
+    <v-card-title>
+      <span class="text-h5">{{ formTitle }}</span>
+    </v-card-title>
+    <v-card-text class="w-100">
+      <v-container class="pa-0">
+        <v-row>
+          <v-col cols="12" v-if="toggleSelection === 'website'">
+            <v-text-field v-model="editedItem.siteName" label="Website Name" class="w-100"></v-text-field>
           </v-col>
-
-          <v-col v-if="toggleSelection === 'website'" cols="12" md="2" class="d-flex justify-end align-center">
-            <v-file-input label="Upload CSV" accept=".csv" @change="handleFileUpload" prepend-icon="mdi-upload" outlined
-              dense />
+          <v-col cols="12" v-if="toggleSelection === 'website'">
+            <v-text-field v-model="editedItem.siteUrl" label="Website Link" class="w-100"></v-text-field>
           </v-col>
-
-          <v-col cols="12" md="6" class="d-flex justify-end align-center">
-            <label v-if="toggleSelection === 'website' && timerValue !== null">Current Timer Value: {{ timerValue }}
-              M</label>
-            <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
-              <template v-slot:activator="{ props }">
-                <v-btn class="mx-2 w-25" color="black" variant="outlined" rounded :append-icon="IconCalendar"
-                  v-bind="props">Timer</v-btn>
-              </template>
-
-              <v-card class="d-flex flex-column align-center pa-10 ga-5">
-                <v-card-title>
-                  <span class="text-h5">Set Timer</span>
-                </v-card-title>
-                <v-card-text class="w-100">
-                  <v-container class="pa-0">
-                    <v-row>
-                      <v-col cols="12">
-                        <v-text-field v-model="timerValue" type="number" label="Minutes" min="1"
-                          class="w-100"></v-text-field>
-                      </v-col>
-                    </v-row>
-                  </v-container>
-                </v-card-text>
-                <v-card-actions class="d-flex w-100">
-                  <v-col cols="6">
-                    <v-btn class="w-100" color="black" variant="outlined" @click="closeTimerDialog">Cancel</v-btn>
-                  </v-col>
-                  <v-col cols="6">
-                    <v-btn :disabled="timerValue === null || timerValue <= 0" class="w-100" color="primary" variant="flat" @click="confirmTimer">OK</v-btn>
-                  </v-col>
-                </v-card-actions>
-              </v-card>
-            </v-dialog>
-
-            <v-text-field v-model="searchQuery" density="comfortable" label="Search"
-              :prepend-inner-icon="getIcon('aesl-search')" :clearable="true" @click:clear="onSearchClear"
-              variant="outlined" hide-details single-line class="w-33 mx-2" />
-
-            <v-dialog v-model="dialog" max-width="500px">
-              <template v-slot:activator="{ props }">
-                <v-btn class="w-33 mx-2" color="primary" v-bind="props" :prepend-icon="IconPlus">{{ toggleSelection ===
-                  'website' ? 'Add Website' : 'Add Keyword' }}</v-btn>
-              </template>
-
-              <v-card class="d-flex flex-column align-center pa-10 ga-5">
-                <v-card-title>
-                  <span class="text-h5">{{ formTitle }}</span>
-                </v-card-title>
-                <v-card-text class="w-100">
-                  <v-container class="pa-0">
-                    <v-row>
-                      <!-- <v-col cols="12">
-                        <v-text-field v-model="editedItem.id" label="SL No." class="w-100"></v-text-field>
-                      </v-col> -->
-                      <v-col cols="12" v-if="toggleSelection === 'website'">
-                        <v-text-field v-model="editedItem.siteName" label="Website Name" class="w-100"></v-text-field>
-                      </v-col>
-                      <v-col cols="12" v-if="toggleSelection === 'website'">
-                        <v-text-field v-model="editedItem.siteUrl" label="Website Link" class="w-100"></v-text-field>
-                      </v-col>
-                      <v-col cols="12" v-if="toggleSelection === 'keyword'">
-                        <v-text-field v-model="editedItem.keywordName" label="Keyword" class="w-100"></v-text-field>
-                      </v-col>
-                    </v-row>
-                  </v-container>
-                </v-card-text>
-                <v-card-actions class="d-flex w-100">
-                  <v-col cols="6">
-                    <v-btn class="w-100" color="black" variant="outlined" @click="close">Cancel</v-btn>
-                  </v-col>
-                  <v-col cols="6">
-                    <v-btn :disabled="!isFormValid" class="w-100" color="primary" variant="flat" @click="save">Submit</v-btn>
-                  </v-col>
-                </v-card-actions>
-              </v-card>
-            </v-dialog>
+          <v-col cols="12" v-if="toggleSelection === 'keyword'">
+            <v-text-field v-model="editedItem.keywordName" label="Keyword" class="w-100"></v-text-field>
           </v-col>
         </v-row>
       </v-container>
+    </v-card-text>
+    <v-card-actions class="d-flex w-100">
+      <v-col cols="6">
+        <v-btn class="w-100" color="black" variant="outlined" @click="close">Cancel</v-btn>
+      </v-col>
+      <v-col cols="6">
+        <v-btn :disabled="!isFormValid" class="w-100" color="primary" variant="flat" @click="save">Submit</v-btn>
+      </v-col>
+    </v-card-actions>
+  </v-card>
+</v-dialog>
+</v-col>
+</v-row>
+</div> -->
+
+  <div class="d-flex align-center justify-space-between">
+    <v-btn-toggle v-model="toggleSelection" class="mt-2">
+      <v-btn :value="'website'" color="primary" @click="handleToggle('website')"
+        :active="toggleSelection === 'website'">
+        Website Registration
+      </v-btn>
+      <v-btn :value="'keyword'" color="primary" @click="handleToggle('keyword')"
+        :active="toggleSelection === 'keyword'">
+        Keyword Registration
+      </v-btn>
+    </v-btn-toggle>
+
+    <div class="d-flex align-center">
+      <v-file-input v-if="toggleSelection === 'website'" label="Upload CSV" accept=".csv" @change="handleFileUpload"
+        prepend-icon="mdi-upload" class="upload-bg-color mx-2" outlined dense style="width: 250px;" />
+
+      <v-dialog v-model="timerDialog" max-width="400px" v-if="toggleSelection === 'website'">
+        <template v-slot:activator="{ props }">
+          <v-btn class="mx-2 timer-bg-color" color="black" variant="outlined" rounded :append-icon="IconCalendar"
+            v-bind="props">
+            <span style="color: #11BD37; margin-right: 5px;">{{ timerValue }}M</span> Timer
+          </v-btn>
+        </template>
+        <v-card class="d-flex flex-column align-center pa-10 ga-5">
+          <v-card-title>
+            <span class="text-h5">Set Timer</span>
+          </v-card-title>
+          <v-card-text class="w-100">
+            <v-container class="pa-0">
+              <v-row>
+                <v-col cols="12">
+                  <v-text-field v-model="timerValue" type="number" label="Minutes" min="1" class="w-100">
+                  </v-text-field>
+                </v-col>
+              </v-row>
+            </v-container>
+          </v-card-text>
+          <v-card-actions class="d-flex w-100">
+            <v-col cols="6">
+              <v-btn class="w-100" color="black" variant="outlined" @click="closeTimerDialog">Cancel</v-btn>
+            </v-col>
+            <v-col cols="6">
+              <v-btn :disabled="timerValue === null || timerValue <= 0" class="w-100" color="primary" variant="flat"
+                @click="confirmTimer">
+                OK
+              </v-btn>
+            </v-col>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <v-text-field v-model="searchQuery" density="comfortable" label="Search"
+        :prepend-inner-icon="getIcon('aesl-search')" :clearable="true" @click:clear="onSearchClear" variant="outlined"
+        hide-details single-line class="mx-2 search-bg-color" style="width: 250px;" />
+
+      <v-dialog v-model="dialog" max-width="500px">
+        <template v-slot:activator="{ props }">
+          <v-btn class="mx-2" color="primary" v-bind="props" :prepend-icon="IconPlus">
+            {{ toggleSelection === 'website' ? 'Add Website' : 'Add Keyword' }}
+          </v-btn>
+        </template>
+        <v-card class="d-flex flex-column align-center pa-10 ga-5">
+          <v-card-title>
+            <span class="text-h5">{{ formTitle }}</span>
+          </v-card-title>
+          <v-card-text class="w-100">
+            <v-container class="pa-0">
+              <v-row>
+                <v-col cols="12" v-if="toggleSelection === 'website'">
+                  <v-text-field v-model="editedItem.siteName" label="Website Name" class="w-100"></v-text-field>
+                </v-col>
+                <v-col cols="12" v-if="toggleSelection === 'website'">
+                  <v-text-field v-model="editedItem.siteUrl" label="Website Link" class="w-100"></v-text-field>
+                </v-col>
+                <v-col cols="12" v-if="toggleSelection === 'keyword'">
+                  <v-text-field v-model="editedItem.keywordName" label="Keyword" class="w-100"></v-text-field>
+                </v-col>
+              </v-row>
+            </v-container>
+          </v-card-text>
+          <v-card-actions class="d-flex w-100">
+            <v-col cols="6">
+              <v-btn class="w-100" color="black" variant="outlined" @click="close">Cancel</v-btn>
+            </v-col>
+            <v-col cols="6">
+              <v-btn :disabled="!isFormValid" class="w-100" color="primary" variant="flat" @click="save">
+                Submit
+              </v-btn>
+            </v-col>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+    </div>
+  </div>
+
+  <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
+    :items-length="totalItems" :loading="loading"
+    item-value="toggleSelection === 'website' ? 'siteName' : 'keywordName'" @update:options="loadItems">
+    <template v-slot:top>
 
       <v-dialog v-model="dialogDelete" max-width="600px">
         <v-card class="d-flex flex-column align-center pa-10 ga-10">
@@ -475,3 +585,11 @@ onMounted(async () => {
     </template>
   </v-data-table-server>
 </template>
+
+<style scoped>
+.upload-bg-color,
+.timer-bg-color,
+.search-bg-color {
+  background-color: #FFF;
+}
+</style>

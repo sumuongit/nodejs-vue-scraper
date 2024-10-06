@@ -1,14 +1,54 @@
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import ReusableResultCard from '../scm/Reusable/ReusableResultCard.vue'
+import IconCalendar from '~icons/aes-light-date-time/calendar';
+import KeywordsIcon from '@/assets/images/scm-global/keywords.svg'
+import WebsitesIcon from '@/assets/images/scm-global/websites.svg'
+import ResultIcon from '@/assets/images/scm-global/result.svg'
 
 const BASE_URL = 'http://172.17.17.109/mediabe'
 const token = localStorage.getItem('token')
 
 const selectedKeyword = ref(null);
-// const fromDate = ref(null);
-// const toDate = ref(null);
-//const selectedDateRange = ref<{ start: string | null, end: string | null }>({ start: null, end: null });
 const keywords = ref([]);
+const fromDate = ref<Date | null>(null);
+const toDate = ref<Date | null>(null);
+
+const isFromDatePickerShown = ref(false);
+const isToDatePickerShown = ref(false);
+
+const formattedFromDate = computed(() => {
+    return fromDate.value
+        ? `${fromDate.value.getFullYear()}-${(fromDate.value.getMonth() + 1).toString().padStart(2, '0')}-${fromDate.value.getDate().toString().padStart(2, '0')}`
+        : '';
+});
+
+const formattedToDate = computed(() => {
+    return toDate.value
+        ? `${toDate.value.getFullYear()}-${(toDate.value.getMonth() + 1).toString().padStart(2, '0')}-${toDate.value.getDate().toString().padStart(2, '0')}`
+        : '';
+});
+
+const cardData = ref([
+    {
+        icon: KeywordsIcon,
+        label: 'Number of keywords',
+        value: 0,
+        color: '#F44771'
+    },
+    {
+        icon: WebsitesIcon,
+        label: 'Total Reg. Websites',
+        value: 0,
+        color: '#66D8D8'
+    },
+    {
+        icon: ResultIcon,
+        label: 'Total Result',
+        value: 0,
+        color: '#8CE182'
+    }
+])
 
 const fetchKeywords = async () => {
     const url = `${BASE_URL}/api/v1/keyword/fetch-keyword`
@@ -30,6 +70,26 @@ const fetchKeywords = async () => {
     }
 };
 
+const fetchWebsites = async () => {
+    const url = `${BASE_URL}/api/v1/media-link/fetchAll`
+    const headers = new Headers({
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+    });
+
+    try {
+        const response = await fetch(url, { headers });
+        if (!response.ok) {
+            throw new Error('Failed to fetch websites from API');
+        }
+        const data = await response.json();
+        return data.totalElements;
+    } catch (error) {
+        console.error('Error fetching websites:', error);
+        return [];
+    }
+};
+
 const fetchItems = async ({
     page,
     itemsPerPage,
@@ -42,16 +102,11 @@ const fetchItems = async ({
     itemsPerPage = itemsPerPage === -1 ? 10000000 : itemsPerPage;
 
     const keywordParam = selectedKeyword.value ? `&keyword=${selectedKeyword.value}` : '';
-    // const dateFilterParam = fromDate.value && toDate.value
-    //     ? `&fromDate=${fromDate.value}&toDate=${toDate.value}`
-    //     : '';
+    const dateFilterParam = formattedFromDate.value && formattedToDate.value
+        ? `&startDate=${formattedFromDate.value}&endDate=${formattedToDate.value}`
+        : '';
+    const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id${keywordParam}${dateFilterParam}`;
 
-    // const dateRangeParam = selectedDateRange.value.start && selectedDateRange.value.end
-    //     ? `&fromDate=${selectedDateRange.value.start}&toDate=${selectedDateRange.value.end}`
-    //     : '';
-    const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id${keywordParam}`;
-
-    //const url = `${BASE_URL}/api/v1/web-scraping/fetchAll?page=${page - 1}&size=${itemsPerPage}&field=id`;
     const headers = new Headers({
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -80,22 +135,52 @@ const headers = ref([
     { title: 'Keywords', align: 'start', sortable: false, key: 'keyword', width: '20%' },
     { title: 'Header', align: 'start', sortable: false, key: 'headerurl', width: '60%' }
 ]);
-const serverItems = ref([]);
-const loading = ref(true);
-const totalItems = ref(0);
-let intervalId: number | null = null;
+const serverItems = ref([])
+const loading = ref(true)
+const totalKeywords = ref(0)
+const totalWebsties = ref(0)
+const totalItems = ref(0)
+let intervalId: number | null = null
 
-const currentPage = ref(1);
+const currentPage = ref(1)
 
-const loadItems = ({ page, itemsPerPage, sortBy }: { page: number; itemsPerPage: number; sortBy: Array<{ key: string; order: string }> }) => {
+const loadItems = async ({ page, itemsPerPage, sortBy }: { page: number; itemsPerPage: number; sortBy: Array<{ key: string; order: string }> }) => {
     loading.value = true;
     currentPage.value = page;
-    fetchItems({ page, itemsPerPage, sortBy }).then(({ items, total }) => {
-        serverItems.value = items;
-        totalItems.value = total;
-        loading.value = false;
-    });
+
+    const [keywordData, websiteData, itemsData] = await Promise.all([
+        fetchKeywords(),
+        fetchWebsites(),
+        fetchItems({ page, itemsPerPage, sortBy })
+    ]);
+
+    keywords.value = keywordData
+        .map((keyword: { id: number, keywordName: string }) => keyword.keywordName)
+
+    serverItems.value = itemsData.items;
+    totalItems.value = itemsData.total;
+
+    cardData.value[0].value = keywordData.length;
+    cardData.value[1].value = websiteData;
+    cardData.value[2].value = totalItems.value;
+
+    loading.value = false;
 };
+
+// const loadItems = ({ page, itemsPerPage, sortBy }: { page: number; itemsPerPage: number; sortBy: Array<{ key: string; order: string }> }) => {
+//     loading.value = true;
+//     currentPage.value = page;
+//     fetchItems({ page, itemsPerPage, sortBy }).then(({ items, total }) => {      
+//         serverItems.value = items;
+//         totalItems.value = total;
+
+//         cardData.value[0].value = totalKeywords.value
+//         cardData.value[1].value = totalWebsties.value
+//         cardData.value[2].value = totalItems.value
+
+//         loading.value = false;
+//     });
+// };
 
 const formatDate = (datetime: string) => {
     const date = new Date(datetime);
@@ -109,11 +194,19 @@ const formatDate = (datetime: string) => {
     });
 };
 
+const resetFilter = () => {
+    selectedKeyword.value = null;
+    fromDate.value = null;
+    toDate.value = null;
+};
+
 onMounted(async () => {
-    const keywordData = await fetchKeywords();
-    keywords.value = keywordData
-        .map((keyword: { id: number, keywordName: string }) => keyword.keywordName)
-    //.sort((a, b) => a.localeCompare(b));;
+    // const keywordData = await fetchKeywords();
+    // keywords.value = keywordData
+    //     .map((keyword: { id: number, keywordName: string }) => keyword.keywordName)
+    //.sort((a, b) => a.localeCompare(b));  
+
+    //totalKeywords.value = keywordData.length;
 
     loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 
@@ -129,32 +222,49 @@ onUnmounted(() => {
     }
 });
 
-watch([selectedKeyword], () => {    
-        currentPage.value = 1;
-        loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });    
+watch([selectedKeyword, toDate], () => {
+    currentPage.value = 1;
+    serverItems.value = [];
+    loadItems({ page: currentPage.value, itemsPerPage: itemsPerPage.value, sortBy: [] });
 });
 </script>
 
 <template>
-    <div class="filters">
-        <v-select v-model="selectedKeyword" :items="keywords" item-text="keyword" item-value="keywordName"
-            label="Select Keyword" return-object class="w-33"></v-select>
+    <div class="d-flex align-center justify-space-between">
+        <div class="d-flex align-center">
+            <span class="key-result">Key Results</span>
+        </div>
 
-        <!-- <v-date-picker v-model="fromDate" label="From Date" class="w-33"></v-date-picker>
-        <v-date-picker v-model="toDate" label="To Date" class="w-33"></v-date-picker> -->
+        <div class="d-flex align-center" style="gap: 16px;">
+            <v-select v-model="selectedKeyword" :items="keywords" item-text="keyword" item-value="keywordName"
+                label="Keyword" return-object class="selectKeyword-bg-color" style="width: 300px;"></v-select>
 
-        <!-- <v-combobox
-      v-model="selectedKeyword"
-      :items="keywords"
-      label="Select or Type Keyword"
-      outlined
-      dense
-      clearable
-      hide-details
-    ></v-combobox> -->
+            <v-menu v-model="isFromDatePickerShown">
+                <template #activator="{ props }">
+                    <v-text-field v-bind="props" v-model="formattedFromDate" label="From Date" readonly
+                        :append-inner-icon="IconCalendar" class="fromDate-bg-color" style="width: 300px;" />
+                </template>
+                <v-date-picker width="100%" v-model="fromDate" :max="toDate" :hide-header="true"
+                    @update:modelValue="isFromDatePickerShown = false"></v-date-picker>
+            </v-menu>
 
-        <!-- <v-date-range-picker v-model="selectedDateRange" label="Select Date Range"
-            prepend-icon="mdi-calendar"></v-date-range-picker> -->
+            <v-menu v-model="isToDatePickerShown">
+                <template #activator="{ props }">
+                    <v-text-field v-bind="props" v-model="formattedToDate" label="To Date" readonly
+                        :append-inner-icon="IconCalendar" class="toDate-bg-color" style="width: 300px;" />
+                </template>
+                <v-date-picker width="100%" v-model="toDate" :min="fromDate" :hide-header="true"
+                    @update:modelValue="isToDatePickerShown = false"></v-date-picker>
+            </v-menu>
+
+            <v-btn @click="resetFilter" color="primary" style="width: 200px;">Reset Filter</v-btn>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap ga-2">
+        <div v-for="(card, index) in cardData" :key="index" style="flex: 1 1 33%; max-width: 33%;">
+            <ReusableResultCard :icon="card.icon" :label="card.label" :value="card.value" :color="card.color" />
+        </div>
     </div>
 
     <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items="serverItems"
@@ -170,9 +280,18 @@ watch([selectedKeyword], () => {
 </template>
 
 <style scoped>
-/* .filters {
-    display: flex;
-    gap: 20px;
-    margin-bottom: 20px;
-} */
+.key-result {
+    color: #000;
+    font-family: Inter;
+    font-size: 20px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 30px;
+}
+
+.selectKeyword-bg-color,
+.fromDate-bg-color,
+.toDate-bg-color {
+    background-color: #FFF;
+}
 </style>
