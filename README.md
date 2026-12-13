@@ -1,68 +1,73 @@
-# aesl-skeleton
+# Web Scraping Monitoring Dashboard
 
-This template should help get you started developing with Vue 3 in Vite.
+A Vue 3-based web dashboard for monitoring scraped web content, managing source websites and keywords, and viewing scraping results through an external REST API.
 
-## Recommended IDE Setup
+## Features
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
+- **Monitoring Dashboard:** Displays summary statistics for registered websites, configured keywords and collected results.
+- **Scraped Results:** Presents collected records in a paginated data table with date and keyword filtering.
+- **Website Management:** Add, update, delete and search registered source websites.
+- **Keyword Management:** Manage scraping keywords through CRUD operations.
+- **CSV Upload:** Import website information using CSV files.
+- **Scheduled Scraping Configuration:** Configure the periodic scraping interval through the dashboard.
+- **Automatic Refresh:** Refreshes dashboard results periodically.
+- **Authentication:** Provides login, password recovery and token-based access control.
 
-## Type Support for `.vue` Imports in TS
+## Technology Stack
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin) to make the TypeScript language service aware of `.vue` types.
+- Vue 3
+- TypeScript
+- Vuetify 3
+- Pinia
+- Vue Router
+- Axios
+- VueUse
+- Vite
 
-If the standalone TypeScript plugin doesn't feel fast enough to you, Volar has also implemented a [Take Over Mode](https://github.com/johnsoncodehk/volar/discussions/471#discussioncomment-1361669) that is more performant. You can enable it by the following steps:
+## Backend Integration
 
-1. Disable the built-in TypeScript Extension
-    1) Run `Extensions: Show Built-in Extensions` from VSCode's command palette
-    2) Find `TypeScript and JavaScript Language Features`, right click and select `Disable (Workspace)`
-2. Reload the VSCode window by running `Developer: Reload Window` from the command palette.
+The application communicates with an external backend service through REST APIs for authentication, website and keyword management, scraping configuration and result retrieval.
 
-## Customize configuration
+**Note:** The backend service and web-scraping engine are not included in this repository.
 
-See [Vite Configuration Reference](https://vitejs.dev/config/).
+## Getting Started
 
-## Project Setup
+### Prerequisites
 
-```sh
+- Node.js
+- npm
+- Access to a compatible backend API service
+
+### Installation
+
+```bash
+git clone https://github.com/sumuongit/vue-web-scraping-dashboard.git
+cd vue-web-scraping-dashboard
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+### Configuration
 
-```sh
+Configure the backend API base URL using an environment variable:
+
+```env
+VITE_BACKEND_URL=your_backend_api_url
+```
+
+Ensure the frontend API requests use this configuration consistently.
+
+### Run the Development Server
+
+```bash
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+### Build for Production
 
-```sh
+```bash
 npm run build
 ```
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+## Project Scope
 
-```sh
-npm run test:unit
-```
-
-### Run End-to-End Tests with [Cypress](https://www.cypress.io/)
-
-```sh
-npm run test:e2e:dev
-```
-
-This runs the end-to-end tests against the Vite development server.
-It is much faster than the production build.
-
-But it's still recommended to test the production build with `test:e2e` before deploying (e.g. in CI environments):
-
-```sh
-npm run build
-npm run test:e2e
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+This repository contains the frontend dashboard and its API integration. Scraping operations, data collection and backend processing are handled by an external service.
