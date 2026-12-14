@@ -26,9 +26,36 @@ A Vue 3-based web dashboard for monitoring scraped web content, managing source 
 
 ## Backend Integration
 
-The application communicates with an external backend service through REST APIs for authentication, website and keyword management, scraping configuration and result retrieval.
+The dashboard is designed to communicate with a backend service through REST APIs for authentication, website and keyword management, scraping configuration and result retrieval.
 
-**Note:** The backend service and web-scraping engine are not included in this repository.
+The backend service and web-scraping engine are not currently included in this repository.
+
+## Planned Backend Architecture
+
+The backend extension is planned to provide an integrated web-scraping engine with asynchronous job processing, scheduled execution and persistent data storage.
+
+The proposed architecture uses Node.js and Express.js for REST API services, Redis and BullMQ for background job processing, and PostgreSQL for storing scraped results and execution history.
+
+### Architecture Diagram
+
+```mermaid
+flowchart TD
+    A["Vue 3 Dashboard"]
+    B["Node.js + Express API"]
+    C["Redis + BullMQ"]
+    D["Scraper Workers<br/>Cheerio / Playwright"]
+    E[("PostgreSQL Database")]
+
+    A -->|"REST API"| B
+    B -->|"Create Jobs"| C
+    C -->|"Process Jobs"| D
+    D -->|"Save Results"| E
+    B -->|"Retrieve Results & Status"| E
+    E --> B
+    B -->|"Return Data"| A
+```
+
+**Note:** This represents the proposed architecture. Backend implementation is planned and is not yet included in this repository.
 
 ## Getting Started
 
