@@ -41,10 +41,10 @@ The proposed architecture uses Node.js and Express.js for REST API services, Red
 ```mermaid
 flowchart TD
     A["Vue 3 Dashboard"]
-    B["Node.js + Express API"]
+    B["Node.js + Express<br/>API"]
     C["Redis + BullMQ"]
-    D["Scraper Workers<br/>Cheerio / Playwright"]
-    E[("PostgreSQL Database")]
+    D["Scraper Workers<br/>Cheerio /<br/>Playwright"]
+    E[("PostgreSQL<br/>Database")]
 
     A -->|"REST API"| B
     B -->|"Create Jobs"| C
